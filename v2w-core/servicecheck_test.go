@@ -577,7 +577,8 @@ func (m *testGeminiCookieAndEarlyStopHandler) Process(ctx context.Context, link 
 	m.gotCookie = req.Header.Get("Cookie")
 	marker := `,2,1,200,"NLD",null`
 	tailSize := 1_500_000
-	totalLen := len(marker) + tailSize
+	blockSignal := []byte(" unusual traffic detected")
+	totalLen := len(marker) + tailSize + len(blockSignal)
 	header := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", totalLen, marker)
 	if _, err := conn.Write([]byte(header)); err != nil {
 		return err
@@ -591,24 +592,26 @@ func (m *testGeminiCookieAndEarlyStopHandler) Process(ctx context.Context, link 
 		}
 		written += n
 	}
-	return nil
+	_, err = conn.Write(blockSignal)
+	return err
 }
 
-func TestCheckGeminiLiteSendsSOCSCookieAndStopsEarly(t *testing.T) {
+func TestCheckGeminiLiteReadsPastRegionMarkerAndDetectsLateBlock(t *testing.T) {
 	scanner := NewScanner()
 	tlsCfg := mustSelfSignedTLSConfig(t)
 	handler := &testGeminiCookieAndEarlyStopHandler{tlsCfg: tlsCfg}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	if _, err := scanner.checkGeminiLite(ctx, handler, &testMockDialer{}); err != nil {
-		t.Fatalf("expected gemini check to succeed, got %v", err)
+	_, err := scanner.checkGeminiLite(ctx, handler, &testMockDialer{})
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "region or bot blocked") {
+		t.Fatalf("expected late anti-abuse signal to be detected, got %v", err)
 	}
 	if !strings.Contains(handler.gotCookie, "SOCS=") {
 		t.Fatalf("expected SOCS cookie in request, got %q", handler.gotCookie)
 	}
-	if written := atomic.LoadInt64(&handler.tailWritten); written >= 1_400_000 {
-		t.Fatalf("expected early stream stop before reading full 1.5MB tail, wrote %d bytes", written)
+	if written := atomic.LoadInt64(&handler.tailWritten); written < 1_400_000 {
+		t.Fatalf("expected the response to be read past the region marker, only %d bytes reached the stream", written)
 	}
 }

@@ -420,12 +420,8 @@ func geminiBodyHasResult(window string) bool {
 		strings.Contains(lower, "/sorry/") {
 		return true
 	}
-	if geminiMarkerRegex.MatchString(window) {
-		return true
-	}
-	if sm := geminiStatusCodeRegex.FindStringSubmatch(window); len(sm) >= 2 && sm[1] != "200" {
-		return true
-	}
+	// Маркер региона и внутренний статус не являются причиной для раннего
+	// прекращения чтения: признаки CAPTCHA/anti-abuse могут находиться дальше.
 	return false
 }
 

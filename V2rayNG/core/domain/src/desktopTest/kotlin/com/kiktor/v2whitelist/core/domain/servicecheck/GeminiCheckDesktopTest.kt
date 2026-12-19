@@ -107,4 +107,16 @@ class GeminiCheckDesktopTest {
             assertFalse(res.success, "Expected non-200 inner marker status to fail")
         }
     }
+
+    @Test
+    fun testGeminiLateAntiAbuseSignalAfterRegionMarkerFails() {
+        val body = "x".repeat(900_000) + """,2,1,200,"NLD",null""" +
+            "x".repeat(100_000) + " unusual traffic detected"
+        withMockServer({ _ ->
+            Triple(200, emptyMap(), body.toByteArray())
+        }) { base ->
+            val res = checkGeminiUrl(geminiItem, Proxy.NO_PROXY, 3000L, "$base/app")
+            assertFalse(res.success, "Expected late anti-abuse signal to fail")
+        }
+    }
 }
