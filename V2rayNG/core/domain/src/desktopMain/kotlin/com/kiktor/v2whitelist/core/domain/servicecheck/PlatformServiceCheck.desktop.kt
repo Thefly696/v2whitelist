@@ -459,6 +459,13 @@ internal fun checkGeminiUrl(
                 httpCode = code,
                 errorMessage = "Регион или IP не поддерживается"
             )
+            non200Status != null -> ServiceCheckResult(
+                service = service,
+                success = false,
+                latencyMs = -1L,
+                httpCode = code,
+                errorMessage = "Gemini статус $non200Status"
+            )
             foundRegion == null -> ServiceCheckResult(
                 service = service,
                 success = false,

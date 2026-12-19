@@ -99,7 +99,7 @@ class GeminiCheckDesktopTest {
 
     @Test
     fun testGeminiNon200InnerStatusFails() {
-        val body = """{"data":true},2,1,403,"NLD",null""".toByteArray()
+        val body = """{"data":true},2,1,403,"NLD",null,2,1,200,"NLD",null""".toByteArray()
         withMockServer({ _ ->
             Triple(200, emptyMap(), body)
         }) { base ->
