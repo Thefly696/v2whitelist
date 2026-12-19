@@ -585,7 +585,11 @@ func (m *testGeminiCookieAndEarlyStopHandler) Process(ctx context.Context, link 
 	}
 	chunk := make([]byte, 32*1024)
 	for written := 0; written < tailSize; {
-		n, wErr := conn.Write(chunk)
+		writeSize := tailSize - written
+		if writeSize > len(chunk) {
+			writeSize = len(chunk)
+		}
+		n, wErr := conn.Write(chunk[:writeSize])
 		atomic.AddInt64(&m.tailWritten, int64(n))
 		if wErr != nil {
 			return nil
