@@ -431,9 +431,10 @@ internal fun checkGeminiUrl(
                 }
 
                 val match = GEMINI_MARKER_REGEX.find(window)
-                if (match != null) {
+                if (match != null && foundRegion == null) {
+                    // Не прекращаем чтение после маркера региона: блокировка Google
+                    // или CAPTCHA могут быть отражены дальше в теле ответа.
                     foundRegion = match.groupValues[1].uppercase()
-                    break
                 }
                 if (non200Status == null) {
                     val statusMatch = GEMINI_STATUS_REGEX.find(window)
@@ -457,6 +458,13 @@ internal fun checkGeminiUrl(
                 latencyMs = -1L,
                 httpCode = code,
                 errorMessage = "Регион или IP не поддерживается"
+            )
+            non200Status != null -> ServiceCheckResult(
+                service = service,
+                success = false,
+                latencyMs = -1L,
+                httpCode = code,
+                errorMessage = "Gemini статус $non200Status"
             )
             foundRegion == null -> ServiceCheckResult(
                 service = service,
