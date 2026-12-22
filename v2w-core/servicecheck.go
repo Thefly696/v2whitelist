@@ -420,12 +420,8 @@ func geminiBodyHasResult(window string) bool {
 		strings.Contains(lower, "/sorry/") {
 		return true
 	}
-	if geminiMarkerRegex.MatchString(window) {
-		return true
-	}
-	if sm := geminiStatusCodeRegex.FindStringSubmatch(window); len(sm) >= 2 && sm[1] != "200" {
-		return true
-	}
+	// Маркер региона и внутренний статус не являются причиной для раннего
+	// прекращения чтения: признаки CAPTCHA/anti-abuse могут находиться дальше.
 	return false
 }
 
@@ -468,11 +464,11 @@ func (s *Scanner) checkGeminiLite(ctx context.Context, handler ProxyHandler, dia
 		strings.Contains(lower, "/sorry/") {
 		return 0, fmt.Errorf("region or bot blocked")
 	}
+	if sm := geminiStatusCodeRegex.FindStringSubmatch(res.Body); len(sm) >= 2 && sm[1] != "200" {
+		return 0, fmt.Errorf("gemini marker status %s", sm[1])
+	}
 	m := geminiMarkerRegex.FindStringSubmatch(res.Body)
 	if len(m) < 2 {
-		if sm := geminiStatusCodeRegex.FindStringSubmatch(res.Body); len(sm) >= 2 && sm[1] != "200" {
-			return 0, fmt.Errorf("gemini marker status %s", sm[1])
-		}
 		return 0, fmt.Errorf("gemini region marker missing (body=%d bytes)", len(res.Body))
 	}
 	reg := strings.ToUpper(m[1])
